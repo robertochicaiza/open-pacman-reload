@@ -12,6 +12,10 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+const BLINKY_SPEED = 0.11;  // blinky, algo mas rapido que el resto
+
+const SCATTER_FRAMES = 420; // 7s a 60fps
+const CHASE_FRAMES = 1200;   // 20s a 60fps
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -40,9 +44,13 @@ function createGame() {
       x: g.x,
       y: g.y,
       dir: 'up',
-      speed: GHOST_SPEED,
+      speed: g.kind === 'blinky' ? BLINKY_SPEED : GHOST_SPEED,
       kind: g.kind,
+      inPen: true,
+      exitTimer: g.exitDelay,
     } ) ),
+    mode: 'scatter', // 'scatter' | 'chase'
+    modeTimer: SCATTER_FRAMES,
   };
 }
 
