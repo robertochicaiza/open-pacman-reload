@@ -242,7 +242,12 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.inPen = true;
+    g.exitTimer = GHOST_STARTS[ i ].exitDelay;
   } );
+  // Reiniciar el ciclo global de modos.
+  game.mode = 'scatter';
+  game.modeTimer = SCATTER_FRAMES;
 }
 
 function collides( a, b ) {
