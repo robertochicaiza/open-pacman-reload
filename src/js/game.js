@@ -149,9 +149,40 @@ function decideGhost( game, g ) {
   }
 }
 
+// Salida escalonada de la caseta. Mientras inPen, el fantasma espera su
+// exitTimer; al llegar a 0 recorre una ruta fija: centrarse en la columna de
+// la puerta (13) y subir hasta la celda sobre la puerta (fila 11).
+function moveGhostInPen( game, g ) {
+  if ( g.exitTimer > 0 ) {
+    g.exitTimer--;
+    return;
+  }
+  const DOOR_X = 13;
+  const EXIT_Y = 11;
+  if ( g.x < DOOR_X ) {
+    g.dir = 'right';
+    g.x = Math.min( DOOR_X, g.x + g.speed );
+  } else if ( g.x > DOOR_X ) {
+    g.dir = 'left';
+    g.x = Math.max( DOOR_X, g.x - g.speed );
+  } else if ( g.y > EXIT_Y ) {
+    g.dir = 'up';
+    g.y = Math.max( EXIT_Y, g.y - g.speed );
+  } else {
+    // Libre: entra al laberinto persiguiendo hacia la izquierda.
+    g.inPen = false;
+    g.dir = 'left';
+  }
+}
+
 function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
+
+  if ( g.inPen ) {
+    moveGhostInPen( game, g );
+    return;
+  }
 
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
