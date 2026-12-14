@@ -214,7 +214,25 @@ function collides( a, b ) {
   return Math.abs( a.x - b.x ) < 0.5 && Math.abs( a.y - b.y ) < 0.5;
 }
 
+// Alternancia global scatter/chase. Al cambiar de modo cada fantasma invierte
+// su direccion (como el arcade).
+function updateMode( game ) {
+  game.modeTimer--;
+  if ( game.modeTimer > 0 ) return;
+  if ( game.mode === 'scatter' ) {
+    game.mode = 'chase';
+    game.modeTimer = CHASE_FRAMES;
+  } else {
+    game.mode = 'scatter';
+    game.modeTimer = SCATTER_FRAMES;
+  }
+  for ( const g of game.ghosts ) {
+    if ( !g.inPen ) g.dir = OPPOSITE[ g.dir ];
+  }
+}
+
 function update( game ) {
+  updateMode( game );
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
