@@ -12,7 +12,6 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
-const BLINKY_SPEED = 0.11;  // blinky, algo mas rapido que el resto
 
 const SCATTER_FRAMES = 420; // 7s a 60fps
 const CHASE_FRAMES = 1200;   // 20s a 60fps
@@ -44,7 +43,7 @@ function createGame() {
       x: g.x,
       y: g.y,
       dir: 'up',
-      speed: g.kind === 'blinky' ? BLINKY_SPEED : GHOST_SPEED,
+      speed: GHOST_SPEED,
       kind: g.kind,
       inPen: true,
       exitTimer: g.exitDelay,
@@ -59,14 +58,14 @@ function aligned( v ) {
 }
 
 // Una celda es muro para el actor dado?
-//   pacman: bloqueado por pared (1) y puerta (3)
-//   ghost:  bloqueado solo por pared (1)
+//   pared (1) y puerta (3) bloquean a pacman y a fantasmas libres.
+//   (moveGhostInPen no usa canMove, asi que la salida escalonada no se ve afectada.)
 function isWall( grid, x, y, actor ) {
   if ( y < 0 || y >= grid.length ) return true;
   if ( x < 0 || x >= grid[ 0 ].length ) return true;
   const v = grid[ y ][ x ];
   if ( v === 1 ) return true;
-  if ( v === 3 && actor === 'pacman' ) return true;
+  if ( v === 3 ) return true;
   return false;
 }
 
