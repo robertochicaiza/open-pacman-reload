@@ -118,9 +118,48 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Target de un fantasma segun el modo global y su personalidad.
+function ghostTarget( game, g ) {
+  const p = game.pacman;
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+
+  if ( game.mode === 'scatter' ) return SCATTER_CORNERS[ g.kind ];
+
+  switch ( g.kind ) {
+    case 'blinky':
+      // Persigue directo la celda de Pac-Man.
+      return { x: px, y: py };
+    case 'pinky': {
+      // 4 celdas delante de Pac-Man segun su direccion.
+      const d = DIRS[ p.dir ];
+      return { x: px + d.x * 4, y: py + d.y * 4 };
+    }
+    case 'inky': {
+      // Punto reflejado 2 celdas delante de Pac-Man, duplicado desde Blinky.
+      const d = DIRS[ p.dir ];
+      const ax = px + d.x * 2;
+      const ay = py + d.y * 2;
+      const blinky = game.ghosts.find( ( b ) => b.kind === 'blinky' );
+      if ( !blinky ) return { x: ax, y: ay };
+      const bx = Math.round( blinky.x );
+      const by = Math.round( blinky.y );
+      return { x: ax + ( ax - bx ), y: ay + ( ay - by ) };
+    }
+    case 'clyde': {
+      // Persigue como Blinky a mas de 8 celdas; si no, va a su esquina.
+      const dist =
+        Math.abs( Math.round( g.x ) - px ) + Math.abs( Math.round( g.y ) - py );
+      if ( dist > 8 ) return { x: px, y: py };
+      return SCATTER_CORNERS.clyde;
+    }
+    default:
+      return { x: px, y: py };
+  }
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
-  const p = game.pacman;
 
   const options = Object.keys( DIRS ).filter(
     ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
@@ -128,25 +167,21 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+  // Greedy por distancia Manhattan hacia el target del modo/kind.
+  const target = ghostTarget( game, g );
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const nx = g.x + d.x;
+    const ny = g.y + d.y;
+    const dist = Math.abs( nx - target.x ) + Math.abs( ny - target.y );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = dir;
     }
-    g.dir = best;
-  } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
   }
+  g.dir = best;
 }
 
 // Salida escalonada de la caseta. Mientras inPen, el fantasma espera su
