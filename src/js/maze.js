@@ -52,11 +52,22 @@ const MAZE = MAZE_STR.map( ( row ) => row.split( '' ).map( parseTile ) );
 const TUNNEL_ROW = 14;
 const PACMAN_START = { x: 13, y: 23 };
 const GHOST_STARTS = [
-  { x: 13, y: 14, kind: 'hunter' }, // dentro de la pen
-  { x: 14, y: 14, kind: 'random' }, // dentro de la pen
+  { x: 13, y: 14, kind: 'blinky', exitDelay: 0 },   // dentro de la pen
+  { x: 14, y: 14, kind: 'pinky', exitDelay: 120 },   // frames (2s a 60fps)
+  { x: 12, y: 14, kind: 'inky', exitDelay: 240 },
+  { x: 15, y: 14, kind: 'clyde', exitDelay: 360 },
 ];
+
+// Esquinas de dispersion (modo scatter), una por personalidad.
+const SCATTER_CORNERS = {
+  blinky: { x: 25, y: 0 },
+  pinky: { x: 2, y: 0 },
+  inky: { x: 27, y: 30 },
+  clyde: { x: 0, y: 30 },
+};
 
 window.MAZE = MAZE;
 window.TUNNEL_ROW = TUNNEL_ROW;
 window.PACMAN_START = PACMAN_START;
 window.GHOST_STARTS = GHOST_STARTS;
+window.SCATTER_CORNERS = SCATTER_CORNERS;

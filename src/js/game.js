@@ -12,6 +12,10 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+const BLINKY_SPEED = 0.11;  // blinky, algo mas rapido que el resto
+
+const SCATTER_FRAMES = 420; // 7s a 60fps
+const CHASE_FRAMES = 1200;   // 20s a 60fps
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -40,9 +44,13 @@ function createGame() {
       x: g.x,
       y: g.y,
       dir: 'up',
-      speed: GHOST_SPEED,
+      speed: g.kind === 'blinky' ? BLINKY_SPEED : GHOST_SPEED,
       kind: g.kind,
+      inPen: true,
+      exitTimer: g.exitDelay,
     } ) ),
+    mode: 'scatter', // 'scatter' | 'chase'
+    modeTimer: SCATTER_FRAMES,
   };
 }
 
@@ -110,9 +118,48 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Target de un fantasma segun el modo global y su personalidad.
+function ghostTarget( game, g ) {
+  const p = game.pacman;
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+
+  if ( game.mode === 'scatter' ) return SCATTER_CORNERS[ g.kind ];
+
+  switch ( g.kind ) {
+    case 'blinky':
+      // Persigue directo la celda de Pac-Man.
+      return { x: px, y: py };
+    case 'pinky': {
+      // 4 celdas delante de Pac-Man segun su direccion.
+      const d = DIRS[ p.dir ];
+      return { x: px + d.x * 4, y: py + d.y * 4 };
+    }
+    case 'inky': {
+      // Punto reflejado 2 celdas delante de Pac-Man, duplicado desde Blinky.
+      const d = DIRS[ p.dir ];
+      const ax = px + d.x * 2;
+      const ay = py + d.y * 2;
+      const blinky = game.ghosts.find( ( b ) => b.kind === 'blinky' );
+      if ( !blinky ) return { x: ax, y: ay };
+      const bx = Math.round( blinky.x );
+      const by = Math.round( blinky.y );
+      return { x: ax + ( ax - bx ), y: ay + ( ay - by ) };
+    }
+    case 'clyde': {
+      // Persigue como Blinky a mas de 8 celdas; si no, va a su esquina.
+      const dist =
+        Math.abs( Math.round( g.x ) - px ) + Math.abs( Math.round( g.y ) - py );
+      if ( dist > 8 ) return { x: px, y: py };
+      return SCATTER_CORNERS.clyde;
+    }
+    default:
+      return { x: px, y: py };
+  }
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
-  const p = game.pacman;
 
   const options = Object.keys( DIRS ).filter(
     ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
@@ -120,30 +167,57 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+  // Greedy por distancia Manhattan hacia el target del modo/kind.
+  const target = ghostTarget( game, g );
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const nx = g.x + d.x;
+    const ny = g.y + d.y;
+    const dist = Math.abs( nx - target.x ) + Math.abs( ny - target.y );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = dir;
     }
-    g.dir = best;
+  }
+  g.dir = best;
+}
+
+// Salida escalonada de la caseta. Mientras inPen, el fantasma espera su
+// exitTimer; al llegar a 0 recorre una ruta fija: centrarse en la columna de
+// la puerta (13) y subir hasta la celda sobre la puerta (fila 11).
+function moveGhostInPen( game, g ) {
+  if ( g.exitTimer > 0 ) {
+    g.exitTimer--;
+    return;
+  }
+  const DOOR_X = 13;
+  const EXIT_Y = 11;
+  if ( g.x < DOOR_X ) {
+    g.dir = 'right';
+    g.x = Math.min( DOOR_X, g.x + g.speed );
+  } else if ( g.x > DOOR_X ) {
+    g.dir = 'left';
+    g.x = Math.max( DOOR_X, g.x - g.speed );
+  } else if ( g.y > EXIT_Y ) {
+    g.dir = 'up';
+    g.y = Math.max( EXIT_Y, g.y - g.speed );
   } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
+    // Libre: entra al laberinto persiguiendo hacia la izquierda.
+    g.inPen = false;
+    g.dir = 'left';
   }
 }
 
 function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
+
+  if ( g.inPen ) {
+    moveGhostInPen( game, g );
+    return;
+  }
 
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
@@ -168,14 +242,37 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.inPen = true;
+    g.exitTimer = GHOST_STARTS[ i ].exitDelay;
   } );
+  // Reiniciar el ciclo global de modos.
+  game.mode = 'scatter';
+  game.modeTimer = SCATTER_FRAMES;
 }
 
 function collides( a, b ) {
   return Math.abs( a.x - b.x ) < 0.5 && Math.abs( a.y - b.y ) < 0.5;
 }
 
+// Alternancia global scatter/chase. Al cambiar de modo cada fantasma invierte
+// su direccion (como el arcade).
+function updateMode( game ) {
+  game.modeTimer--;
+  if ( game.modeTimer > 0 ) return;
+  if ( game.mode === 'scatter' ) {
+    game.mode = 'chase';
+    game.modeTimer = CHASE_FRAMES;
+  } else {
+    game.mode = 'scatter';
+    game.modeTimer = SCATTER_FRAMES;
+  }
+  for ( const g of game.ghosts ) {
+    if ( !g.inPen ) g.dir = OPPOSITE[ g.dir ];
+  }
+}
+
 function update( game ) {
+  updateMode( game );
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
